@@ -1,4 +1,7 @@
-project_id = "rneenavemxbuorgujzml"
+# Replace project_id with your own Supabase project ref before linking with the CLI:
+#   supabase link --project-ref <your-project-ref>
+project_id = ""
+
 [functions.whatsapp-webhook]
 verify_jwt = false
 
