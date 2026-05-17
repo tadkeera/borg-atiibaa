@@ -36,26 +36,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Set up listener BEFORE getting session
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => {
-      setSession(s);
-      setUser(s?.user ?? null);
-      if (s?.user) {
-        // defer DB call to avoid deadlock inside the listener
-        setTimeout(() => { fetchRole(s.user.id).then(setRole); }, 0);
-      } else {
-        setRole(null);
-      }
-    });
+    let subscription: { unsubscribe: () => void } | undefined;
+    try {
+      // Set up listener BEFORE getting session
+      const res = supabase.auth.onAuthStateChange((_e, s) => {
+        setSession(s);
+        setUser(s?.user ?? null);
+        if (s?.user) {
+          setTimeout(() => { fetchRole(s.user.id).then(setRole).catch(() => setRole(null)); }, 0);
+        } else {
+          setRole(null);
+        }
+      });
+      subscription = res.data.subscription;
 
-    supabase.auth.getSession().then(({ data: { session: s } }) => {
-      setSession(s);
-      setUser(s?.user ?? null);
-      if (s?.user) fetchRole(s.user.id).then(setRole).finally(() => setLoading(false));
-      else setLoading(false);
-    });
+      supabase.auth.getSession()
+        .then(({ data: { session: s } }) => {
+          setSession(s);
+          setUser(s?.user ?? null);
+          if (s?.user) fetchRole(s.user.id).then(setRole).catch(() => setRole(null)).finally(() => setLoading(false));
+          else setLoading(false);
+        })
+        .catch((e) => { console.warn("[Auth] getSession failed:", e); setLoading(false); });
+    } catch (e) {
+      console.warn("[Auth] init failed:", e);
+      setLoading(false);
+    }
 
-    return () => subscription.unsubscribe();
+    return () => { try { subscription?.unsubscribe(); } catch {} };
   }, []);
 
   const signIn = async (email: string, password: string) => {
